@@ -1,0 +1,89 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Kotlin MR Review Agent — add this block to your existing .gitlab-ci.yml
+#
+# SETUP (Option A — self-hosted runner, Ollama on localhost):
+#
+#   1. Install & register GitLab Runner on your machine (shell executor)
+#      See README for full instructions.
+#
+#   2. Add these CI/CD variables (Project → Settings → CI/CD → Variables):
+#
+#      Variable        │ Value                      │ Masked
+#      ────────────────┼────────────────────────────┼───────
+#      GITLAB_TOKEN    │ glpat-xxxxxxxxxxxxxxxxxxxx  │  ✓
+#      OLLAMA_HOST     │ http://localhost:11434      │  ✗
+#      OLLAMA_MODEL    │ mistral                    │  ✗
+#
+#   3. Make sure Ollama is running on your machine before pipelines fire:
+#      ollama serve   (or it runs as a background service after install)
+#
+#   4. Pull the model once:
+#      ollama pull mistral
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Add "review" to your existing stages list:
+# stages:
+#   - build
+#   - test
+#   - review        ← add this
+#   - deploy
+
+kotlin_review:
+  stage: review
+
+  # Only run on MR pipelines — never on direct branch pushes
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+  # Route this job to YOUR machine's runner specifically
+  tags:
+    - kotlin-reviewer
+
+  # Shell executor: no Docker image needed — runs directly on your machine
+  # Python must be installed on your machine (python3 --version to verify)
+
+  variables:
+    GIT_DEPTH: 0          # full clone so git diff works across branches
+    GIT_STRATEGY: fetch
+    # Venv lives inside the repo cache dir — persists between pipeline runs
+    VENV_PATH: "$CI_PROJECT_DIR/.reviewer_venv"
+
+  before_script:
+    # Create a venv on first run, reuse on subsequent runs
+    - |
+      if [ ! -d "$VENV_PATH" ]; then
+        python3 -m venv "$VENV_PATH"
+      fi
+    - source "$VENV_PATH/bin/activate"   # Linux/Mac
+    # On Windows with shell executor use:
+    # - call "%VENV_PATH%\Scripts\activate.bat"
+    - pip install --quiet --upgrade pip
+    - pip install --quiet
+        httpx==0.27.2
+        python-dotenv==1.0.1
+        pydantic==2.9.2
+        pydantic-settings==2.5.2
+        ollama==0.3.3
+        loguru==0.7.2
+        tenacity==9.0.0
+    # Fetch target branch so git diff has something to compare against
+    - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+
+  script:
+    - source "$VENV_PATH/bin/activate"
+    - python review_ci.py 2>&1 | tee review_output.log
+    # Windows equivalent:
+    # - call "%VENV_PATH%\Scripts\activate.bat"
+    # - python review_ci.py
+
+  # Don't block the pipeline if the review agent errors
+  allow_failure: true
+
+  timeout: 15 minutes
+
+  artifacts:
+    when: always
+    paths:
+      - review_output.log
+    expire_in: 7 days
+
