@@ -52,11 +52,27 @@ MRReviewOrchestrator (agent.py)
 
 ### 2. Install
 
+**Linux / macOS**
+
 ```bash
 git clone <this-repo>
 cd kotlin-reviewer
+python3 -m venv venv
+source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
+# Edit .env with your tokens
+```
+
+**Windows (PowerShell)**
+
+```powershell
+git clone <this-repo>
+cd kotlin-reviewer
+python -m venv venv
+venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env
 # Edit .env with your tokens
 ```
 
@@ -73,12 +89,23 @@ OLLAMA_MODEL=mistral
 
 ### 4. Run the server
 
+**Linux / macOS**
+
 ```bash
+python3 main.py
+# Server starts at http://0.0.0.0:8000
+```
+
+**Windows (PowerShell)**
+
+```powershell
 python main.py
 # Server starts at http://0.0.0.0:8000
 ```
 
 ### 5. Expose locally with ngrok (for webhook testing)
+
+Same command on both platforms:
 
 ```bash
 ngrok http 8000
@@ -108,8 +135,12 @@ ngrok http 8000
 
 ## Docker Compose (Recommended for Production)
 
+Docker Desktop must be installed and running (Windows, Linux, or macOS). The commands below are identical on all platforms once Docker is set up.
+
 ```bash
 # Copy and fill in your tokens
+# Linux/macOS: cp .env.example .env
+# Windows (PowerShell): copy .env.example .env
 cp .env.example .env
 
 # Start Ollama + reviewer together
@@ -126,10 +157,14 @@ docker exec -it ollama ollama pull mistral
 Test the agent against any local `.kt` file:
 
 ```bash
+# Linux/macOS
+python3 test_review.py local app/src/main/java/com/example/MyViewModel.kt
+
+# Windows
 python test_review.py local app/src/main/java/com/example/MyViewModel.kt
 ```
 
-Manual trigger against a live MR:
+Manual trigger against a live MR (use `python3` instead of `python` on Linux/macOS):
 
 ```bash
 # GitLab
